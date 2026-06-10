@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
+export GOCACHE="${GOCACHE:-${TMPDIR:-/tmp}/teleclaw-go-cache}"
 
 required_fields=(
   id
@@ -57,5 +58,7 @@ if [[ -n "$tracked_non_example" ]]; then
   echo "$tracked_non_example"
   status=1
 fi
+
+(cd broker && go test ./internal/manifests)
 
 exit $status

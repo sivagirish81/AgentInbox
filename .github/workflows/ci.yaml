@@ -2,20 +2,18 @@ name: CI
 
 on:
   pull_request:
-    branches:
-      - main
+    branches: [main]
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   test:
-    name: Lint and Test
+    name: Build And Test
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,30 +31,56 @@ jobs:
           cache: npm
           cache-dependency-path: openclaw-plugin/package-lock.json
 
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+
       - name: Install plugin dependencies
         run: npm ci
         working-directory: openclaw-plugin
 
-      - name: Verify shell scripts syntax
+      - name: Verify formatting and shell syntax
         run: |
-          bash -n scripts/bootstrap-dev.sh
-          bash -n scripts/copy-examples.sh
-          bash -n scripts/validate-runbooks.sh
-          bash -n scripts/check-template-conventions.sh
-          bash -n scripts/test-copy-examples.sh
+          test -z "$(gofmt -l $(find broker -name '*.go'))"
+          bash -n scripts/*.sh
 
-      - name: Run broker tests
-        run: go test ./...
+      - name: Go vet and tests
+        run: |
+          go vet ./...
+          go test ./...
+          go test -race ./...
         working-directory: broker
 
-      - name: Run plugin tests and lint
+      - name: Plugin build and tests
         run: |
           npm test
           npm run lint
+          npm run build
         working-directory: openclaw-plugin
 
-      - name: Run template checks
+      - name: Runbook and template checks
         run: |
           ./scripts/test-copy-examples.sh
           ./scripts/validate-runbooks.sh
           ./scripts/check-template-conventions.sh
+
+      - name: Helm checks
+        run: ./scripts/helm-smoke-test.sh
+
+      - name: Build broker image
+        run: docker build -f broker/Dockerfile -t teleclaw-broker:ci .
+
+  kind-e2e:
+    name: Kind E2E
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1.12.0
+        with:
+          install_only: true
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - run: ./scripts/kind-demo.sh

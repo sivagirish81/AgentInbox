@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -9,7 +10,7 @@ import (
 )
 
 func TestTeleportProviderUnavailableWhenDisabled(t *testing.T) {
-	r := NewDefaultRunner(config.Config{})
+	r := NewDefaultRunner(config.Default())
 	manifest := models.RunbookManifest{
 		ID:   "k8s.release_diagnose",
 		Kind: "k8s.release",
@@ -18,7 +19,7 @@ func TestTeleportProviderUnavailableWhenDisabled(t *testing.T) {
 		},
 	}
 
-	_, _, err := r.Run(manifest, map[string]string{"namespace": "payments", "workload": "checkout"})
+	_, _, err := r.Run(context.Background(), manifest, map[string]string{"namespace": "payments", "workload": "checkout"})
 	if err == nil {
 		t.Fatalf("expected error")
 	}

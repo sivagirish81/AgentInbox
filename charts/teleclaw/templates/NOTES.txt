@@ -1,0 +1,12 @@
+TeleClaw is installed as {{ include "teleclaw.fullname" . }}.
+
+Check readiness:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+
+Port-forward:
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ include "teleclaw.fullname" . }} 8080:{{ .Values.service.port }}
+
+{{- if and .Values.broker.auth.enabled (not .Values.broker.auth.existingSecret) }}
+Development token:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "teleclaw.authSecretName" . }} -o jsonpath='{.data.{{ .Values.broker.auth.secretKey }}}' | base64 --decode
+{{- end }}

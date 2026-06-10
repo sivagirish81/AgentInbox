@@ -1,6 +1,7 @@
 package ssh
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -13,7 +14,7 @@ func NewMock() *Mock {
 	return &Mock{}
 }
 
-func (m *Mock) Run(manifest models.RunbookManifest, input map[string]string) (map[string]any, []string, error) {
+func (m *Mock) Run(_ context.Context, manifest models.RunbookManifest, input map[string]string) (map[string]any, []string, error) {
 	host := input["host"]
 	if host == "" {
 		host = "placeholder-host"

@@ -261,13 +261,17 @@ function registerRuntime(api: any): void {
 
   const fallback = loadConfig();
   const brokerUrl = api?.pluginConfig?.brokerUrl ?? fallback.brokerUrl;
+  const timeoutMs = api?.pluginConfig?.timeoutMs ?? fallback.timeoutMs;
+  const tokenEnv = api?.pluginConfig?.tokenEnv ?? fallback.tokenEnv;
+  const token = api?.pluginConfig?.apiToken ?? process.env[tokenEnv] ?? fallback.token;
   const client = new BrokerClient({
     baseUrl: brokerUrl,
-    timeoutMs: fallback.timeoutMs
+    timeoutMs,
+    token
   });
   let lastJobId: string | undefined;
 
-  console.error("[teleclaw] runtime register called", JSON.stringify({ brokerUrl }));
+  console.error("[teleclaw] runtime register called", JSON.stringify({ brokerUrl, timeoutMs, tokenConfigured: Boolean(token) }));
 
   registerToolCompat(api, {
     name: "teleclaw_ping",

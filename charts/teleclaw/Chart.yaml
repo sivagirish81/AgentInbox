@@ -1,0 +1,18 @@
+apiVersion: v2
+name: teleclaw
+description: Secure execution gateway for AI-agent operations on Kubernetes
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/sivagirish81/TeleClaw
+sources:
+  - https://github.com/sivagirish81/TeleClaw
+maintainers:
+  - name: TeleClaw maintainers
+keywords:
+  - kubernetes
+  - diagnostics
+  - ai-agents
+  - security
+annotations:
+  artifacthub.io/license: MIT

@@ -8,7 +8,21 @@
     "properties": {
       "brokerUrl": {
         "type": "string",
-        "description": "TeleClaw broker base URL (example: http://127.0.0.1:8080)"
+        "format": "uri",
+        "description": "TeleClaw broker base URL"
+      },
+      "timeoutMs": {
+        "type": "number",
+        "minimum": 1,
+        "description": "Broker request timeout in milliseconds"
+      },
+      "tokenEnv": {
+        "type": "string",
+        "description": "Environment variable containing the broker bearer token"
+      },
+      "apiToken": {
+        "type": "string",
+        "description": "Direct bearer token; prefer tokenEnv for deployments"
       }
     }
   }

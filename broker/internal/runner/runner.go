@@ -1,68 +1,65 @@
 package runner
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
 	"github.com/example/teleclaw/broker/internal/adapters/application"
-	"github.com/example/teleclaw/broker/internal/adapters/kubernetes"
+	k8sadapter "github.com/example/teleclaw/broker/internal/adapters/kubernetes"
 	"github.com/example/teleclaw/broker/internal/adapters/ssh"
 	"github.com/example/teleclaw/broker/internal/config"
+	"github.com/example/teleclaw/broker/internal/identity"
 	"github.com/example/teleclaw/broker/internal/models"
 )
 
 type Adapter interface {
-	Run(manifest models.RunbookManifest, input map[string]string) (map[string]any, []string, error)
+	Run(context.Context, models.RunbookManifest, map[string]string) (map[string]any, []string, error)
 }
 
 type Runner struct {
-	adapters map[string]Adapter
+	adapters        map[string]Adapter
+	defaultProvider string
 }
 
-func NewDefaultRunner(cfg config.Config) *Runner {
+func NewDefaultRunner(cfg config.Config, providers ...identity.ClientProvider) *Runner {
 	adapters := map[string]Adapter{
 		"ssh:mock":         ssh.NewMock(),
-		"k8s:mock":         kubernetes.NewMock(),
+		"k8s:mock":         k8sadapter.NewMock(),
 		"application:mock": application.NewMock(),
 	}
-
-	teleportK8s, err := kubernetes.NewTeleport(cfg.Teleport, kubernetes.ExecRunner{})
-	if err == nil {
-		adapters["k8s:teleport"] = teleportK8s
+	if len(providers) > 0 && providers[0] != nil {
+		adapters["k8s:in_cluster"] = k8sadapter.New(cfg, providers[0])
 	}
-
-	return &Runner{adapters: adapters}
+	return &Runner{adapters: adapters, defaultProvider: cfg.Execution.DefaultProvider}
 }
 
-func (r *Runner) Run(manifest models.RunbookManifest, input map[string]string) (map[string]any, []string, error) {
+func (r *Runner) Run(ctx context.Context, manifest models.RunbookManifest, input map[string]string) (map[string]any, []string, error) {
 	prefix := adapterPrefix(manifest.Kind)
-	provider := adapterProvider(manifest)
-	key := adapterKey(prefix, provider)
-	adapter, ok := r.adapters[key]
-	if !ok && provider != "mock" {
-		return nil, nil, fmt.Errorf("adapter %q unavailable for kind %q", provider, manifest.Kind)
-	}
+	provider := adapterProvider(manifest, r.defaultProvider)
+	adapter, ok := r.adapters[adapterKey(prefix, provider)]
 	if !ok {
-		adapter, ok = r.adapters[adapterKey(prefix, "mock")]
+		return nil, nil, fmt.Errorf("provider unavailable: adapter %q unavailable for kind %q", provider, manifest.Kind)
 	}
-	if !ok {
-		return nil, nil, fmt.Errorf("no adapter for kind %q", manifest.Kind)
-	}
-	return adapter.Run(manifest, input)
+	return adapter.Run(ctx, manifest, input)
+}
+
+func Provider(manifest models.RunbookManifest, fallback string) string {
+	return adapterProvider(manifest, fallback)
 }
 
 func adapterPrefix(kind string) string {
 	parts := strings.SplitN(kind, ".", 2)
-	if len(parts) == 0 {
-		return kind
-	}
 	return parts[0]
 }
 
-func adapterProvider(manifest models.RunbookManifest) string {
+func adapterProvider(manifest models.RunbookManifest, fallback string) string {
 	raw, ok := manifest.Execution["provider"]
 	if !ok {
-		return "mock"
+		if strings.TrimSpace(fallback) == "" {
+			return "mock"
+		}
+		return strings.ToLower(strings.TrimSpace(fallback))
 	}
 	provider, ok := raw.(string)
 	if !ok || strings.TrimSpace(provider) == "" {

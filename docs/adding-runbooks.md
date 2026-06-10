@@ -28,7 +28,8 @@ Required fields:
 `execution.provider` selects implementation mode:
 
 - `mock` for local deterministic testing
-- `teleport` for Teleport-backed runtime credential retrieval (currently supported for `k8s.*`)
+- `in_cluster` for the Helm-installed Kubernetes ServiceAccount client
+- `teleport` is reserved for a future short-lived Kubernetes client provider
 
 ## Workflow
 

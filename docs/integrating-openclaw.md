@@ -24,7 +24,11 @@ npm run build
 ```
 
 2. Register `@teleclaw/openclaw-plugin` in your OpenClaw plugin runtime.
-3. Set `TELECLAW_BROKER_URL` where OpenClaw launches plugin processes.
+3. Set `TELECLAW_BROKER_URL` and `TELECLAW_API_TOKEN` where OpenClaw launches plugin processes.
+
+The broker URL may be HTTP or HTTPS. The plugin injects the bearer token, applies a
+bounded timeout, validates broker responses, retries only safe GET requests, and does
+not retry execution POST requests.
 
 ## Recommended Tooling Pattern
 

@@ -8,7 +8,7 @@ describe("runRunbookTool", () => {
       return {
         ok: true,
         status: 202,
-        json: async () => ({ job_id: "job-123", summary: "ok" })
+        json: async () => ({ job_id: "job-123", status: "queued", summary: "ok" })
       } as Response;
     });
 
@@ -23,7 +23,7 @@ describe("runRunbookTool", () => {
       input: { namespace: "payments", workload: "checkout" }
     });
 
-    expect(response.data).toEqual({ job_id: "job-123", summary: "ok" });
+    expect(response.data).toEqual({ job_id: "job-123", status: "queued", summary: "ok" });
 
     const call = mockFetch.mock.calls[0];
     expect(call?.[0]).toBe("http://127.0.0.1:8080/v1/runbooks/execute");

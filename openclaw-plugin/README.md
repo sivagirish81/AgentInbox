@@ -1,6 +1,6 @@
 # TeleClaw OpenClaw Plugin
 
-TypeScript plugin that exposes TeleClaw tools for OpenClaw.
+TypeScript plugin that exposes TeleClaw tools for OpenClaw over authenticated HTTP.
 
 ## Tools
 
@@ -27,12 +27,20 @@ openclaw plugins install ~/TeleClaw/openclaw-plugin --force
       "@teleclaw/openclaw-plugin": {
         "enabled": true,
         "config": {
-          "brokerUrl": "http://127.0.0.1:8080"
+          "brokerUrl": "http://127.0.0.1:8080",
+          "timeoutMs": 10000,
+          "tokenEnv": "TELECLAW_API_TOKEN"
         }
       }
     }
   }
 }
+```
+
+Set the token in the OpenClaw process environment:
+
+```bash
+export TELECLAW_API_TOKEN='replace-with-the-broker-token'
 ```
 
 ## Local Development
@@ -45,4 +53,5 @@ npm run dev
 
 - Plugin chooses runbook IDs, not raw infrastructure commands.
 - Broker remains the execution enforcement point.
-- No static credentials are stored in this package.
+- No Kubernetes credentials are stored in this package.
+- Prefer `tokenEnv` over the direct `apiToken` configuration field.

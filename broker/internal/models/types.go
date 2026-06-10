@@ -23,19 +23,43 @@ const (
 	JobRunning   JobStatus = "running"
 	JobSucceeded JobStatus = "succeeded"
 	JobFailed    JobStatus = "failed"
+	JobCancelled JobStatus = "cancelled"
 )
 
+type RequestedBy struct {
+	Type string `json:"type"`
+	Name string `json:"name"`
+}
+
+type JobTarget struct {
+	Namespace    string `json:"namespace,omitempty"`
+	ResourceKind string `json:"resourceKind,omitempty"`
+	ResourceName string `json:"resourceName,omitempty"`
+}
+
+type JobPolicy struct {
+	ReadOnly         bool `json:"readOnly"`
+	NamespaceAllowed bool `json:"namespaceAllowed"`
+}
+
 type Job struct {
-	ID         string            `json:"id"`
-	RunbookID  string            `json:"runbook_id"`
-	Status     JobStatus         `json:"status"`
-	Input      map[string]string `json:"input"`
-	StartedAt  time.Time         `json:"started_at"`
-	FinishedAt *time.Time        `json:"finished_at,omitempty"`
-	Summary    string            `json:"summary"`
-	Result     map[string]any    `json:"result,omitempty"`
-	Error      string            `json:"error,omitempty"`
-	Logs       []string          `json:"logs"`
+	ID          string            `json:"id"`
+	RunbookID   string            `json:"runbook_id"`
+	Status      JobStatus         `json:"status"`
+	Input       map[string]string `json:"input"`
+	RequestedAt time.Time         `json:"requestedAt,omitempty"`
+	StartedAt   time.Time         `json:"started_at"`
+	FinishedAt  *time.Time        `json:"finished_at,omitempty"`
+	CompletedAt *time.Time        `json:"completedAt,omitempty"`
+	RequestedBy RequestedBy       `json:"requestedBy,omitempty"`
+	RequestID   string            `json:"requestId,omitempty"`
+	Provider    string            `json:"provider,omitempty"`
+	Target      JobTarget         `json:"target,omitempty"`
+	Policy      JobPolicy         `json:"policy,omitempty"`
+	Summary     string            `json:"summary"`
+	Result      map[string]any    `json:"result,omitempty"`
+	Error       string            `json:"error,omitempty"`
+	Logs        []string          `json:"logs"`
 }
 
 type ExecuteRunbookRequest struct {
@@ -44,7 +68,8 @@ type ExecuteRunbookRequest struct {
 }
 
 type ExecuteRunbookResponse struct {
-	JobID   string `json:"job_id"`
-	Status  string `json:"status"`
-	Summary string `json:"summary"`
+	JobID     string `json:"job_id"`
+	Status    string `json:"status"`
+	Summary   string `json:"summary"`
+	RequestID string `json:"request_id,omitempty"`
 }

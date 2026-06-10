@@ -7,7 +7,9 @@ This template ships with mock adapters for `ssh`, `k8s`, and `application`.
 - No live Teleport credentials are required to run local tests.
 - No real infrastructure commands are executed.
 - Responses are deterministic enough for integration scaffolding.
-- Kubernetes runbooks default to `execution.provider: mock` in committed examples.
+- Mock adapters remain available for local runbook copies and unit tests.
+- The production `k8s.release_diagnose` example uses `in_cluster`; set the copied
+  local manifest provider to `mock` when running outside Kubernetes.
 
 ## Recommended Workflow
 

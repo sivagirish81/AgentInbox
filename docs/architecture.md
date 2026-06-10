@@ -1,39 +1,19 @@
 # TeleClaw Architecture
 
-## System Design
+TeleClaw separates agent intent from infrastructure authority.
 
-TeleClaw splits operator intent from execution authority.
+1. OpenClaw selects an approved runbook and submits typed inputs.
+2. The plugin calls the broker over authenticated HTTP.
+3. The broker validates the manifest, input set, namespace, and read-only policy.
+4. A bounded worker executes the selected adapter.
+5. The Kubernetes adapter obtains a client from the identity-provider boundary.
+6. The in-cluster provider uses the pod ServiceAccount and direct `client-go` calls.
+7. Results are bounded, structured, redacted, persisted, and exposed through jobs.
 
-- OpenClaw handles interaction and tool selection.
-- TeleClaw plugin translates tool calls into typed broker API requests.
-- Broker loads allowlisted runbook manifests and validates inputs.
-- Runner dispatches to adapter interfaces (`ssh`, `k8s`, `application`).
-- Adapters execute read-only diagnostics through environment-specific access paths.
-- Results are redacted, summarized, persisted, and returned.
+The public paths remain `/v1/runbooks`, `/v1/runbooks/execute`, `/v1/jobs/{id}`, and
+`/v1/jobs/{id}/logs`. Health and readiness are separate unauthenticated probes.
 
-## Trust Boundaries
-
-1. User/Engineer boundary:
-   - Input is untrusted; requests are treated as intent only.
-2. OpenClaw runtime boundary:
-   - Plugin never executes arbitrary shell; it only calls broker APIs.
-3. Broker boundary:
-   - Policy enforcement point for runbook allowlist and input validation.
-4. Infrastructure boundary:
-   - Adapters use Teleport-authenticated identity instead of static credentials.
-
-## Data Flow
-
-1. `list_runbooks` -> `GET /v1/runbooks`.
-2. `run_runbook` -> `POST /v1/runbooks/execute` with `{runbook_id, input}`.
-3. Broker validates manifest + required inputs.
-4. Broker dispatches to adapter by `kind` prefix.
-5. Adapter returns structured findings + logs.
-6. Broker redacts sensitive values, computes summary, stores job, returns job response.
-7. `get_runbook_status` -> `GET /v1/jobs/{id}` and optional logs endpoint.
-
-## Extensibility
-
-- Add new runbook kinds without changing API contract.
-- Replace mock adapters with Teleport-aware implementations.
-- Switch JSON store to SQLite without changing API handlers.
+Mock providers remain for unit tests and local scaffolding. The Kubernetes client
+provider can later be implemented with Teleport short-lived identity without changing
+the diagnostic adapter or HTTP API. JSON persistence is deliberately single-replica
+in v0.1 and can later be replaced behind the store interface.

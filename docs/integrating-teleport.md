@@ -1,39 +1,16 @@
 # Integrating Teleport
 
-## Teleport Role in TeleClaw
+Teleport-backed Kubernetes identity is planned after v0.1. The production v0.1
+adapter uses `rest.InClusterConfig` and the broker ServiceAccount.
 
-Teleport is the identity and access control plane for infrastructure access paths used by broker adapters.
+The broker's `identity.ClientProvider` interface is the extension point. A future
+Teleport implementation should obtain short-lived credentials and return a standard
+`kubernetes.Interface` so the diagnostic adapter, runbook policy, bounds, redaction,
+and structured result behavior remain unchanged.
 
-- Do not place static kubeconfigs, SSH keys, or API tokens in plugin runtime.
-- Use Teleport roles and short-lived credentials.
-- Keep policy, auditability, and identity centralized in Teleport.
+Do not place static kubeconfigs, Teleport identity files, SSH keys, or Kubernetes
+credentials in the OpenClaw plugin. Do not reintroduce the prototype behavior that
+called `tsh` and `kubectl` from the Kubernetes adapter.
 
-## Integration Paths
-
-1. Host diagnostics via Teleport SSH access.
-2. Kubernetes diagnostics via Teleport Kubernetes access.
-3. OpenClaw UI protection via Teleport Application Access.
-4. Future workload identity automation via `tbot`.
-
-## What You Must Customize
-
-- Teleport cluster name / proxy endpoint.
-- Role mappings and labels for your environments.
-- Adapter execution internals (how runner calls Teleport-aware clients).
-- CI/CD and runtime identity bootstrap for broker host.
-
-See `teleport/configs/*.example.yaml` and `teleport/roles/*.example.yaml` as placeholders.
-
-## TeleClaw Teleport Execution Mode
-
-The broker now supports a Teleport-backed Kubernetes adapter path for real read-only runs:
-
-1. Configure `broker/configs/broker.yaml`:
-   - `teleport.enabled: true`
-   - `teleport.proxy`
-   - `teleport.kube_cluster`
-2. In your local runbook copy (not the `.example` file), set:
-   - `execution.provider: teleport`
-3. On each runbook execution, broker calls `tsh kube login` to obtain short-lived access, then runs read-only `kubectl` diagnostics.
-
-This keeps runbook calls typed/allowlisted and avoids static kubeconfig material in plugin runtime.
+The files under `teleport/` remain examples for future role and workload-identity
+design. They do not provision or enable a live Teleport integration in v0.1.
