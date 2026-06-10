@@ -1,0 +1,19 @@
+kind: role
+version: v8
+metadata:
+  name: teleclaw-kube-bot
+spec:
+  allow:
+    kubernetes_labels:
+      env: demo
+      platform: k3s
+    kubernetes_groups:
+      - viewers
+    kubernetes_users:
+      - teleclaw-bot
+    kubernetes_resources:
+      - kind: "*"
+        api_group: "*"
+        namespace: mock-app
+        name: "*"
+        verbs: ["get", "list", "watch"]

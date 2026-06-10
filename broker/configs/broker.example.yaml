@@ -1,12 +1,39 @@
-listen_address: ":8080"
-runbooks_dir: "../runbooks"
-store_path: "../tmp/jobs.json"
+server:
+  listenAddress: ":8080"
+
+runbooks:
+  directory: "../runbooks"
+
+store:
+  type: json
+  path: "../tmp/jobs.json"
+
+auth:
+  enabled: false
+  tokenEnv: TELECLAW_API_TOKEN
+
+execution:
+  defaultProvider: mock
+  workers: 2
+  queueSize: 32
+  jobTimeout: 2m
+
+kubernetes:
+  allowedNamespaces:
+    - default
+  allowAllNamespaces: false
+  requestTimeout: 20s
+  logTailLines: 100
+  maximumPods: 20
+  maximumReplicaSets: 20
+  maximumEvents: 50
+  maximumLogBytesPerPod: 65536
+  qps: 5
+  burst: 10
+
+security:
+  readOnly: true
+  redactOutput: true
+
 teleport:
   enabled: false
-  tsh_path: "tsh"
-  kubectl_path: "kubectl"
-  proxy: "your-teleport-proxy.example.com:443"
-  kube_cluster: "your-teleport-kube-cluster"
-  login_ttl: "15m"
-  login_timeout: "30s"
-  command_timeout: "20s"

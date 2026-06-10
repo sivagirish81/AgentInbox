@@ -1,0 +1,119 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/sivagirish81/teleclaw-broker
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: true
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+
+broker:
+  auth:
+    enabled: true
+    existingSecret: ""
+    secretKey: token
+  configuration: {}
+
+runbooks:
+  source: bundled
+  existingConfigMap: ""
+  bundled:
+    release_diagnose.yaml: |
+      id: k8s.release_diagnose
+      title: Diagnose Kubernetes Deployment
+      kind: k8s.release
+      description: Collect read-only deployment, pod, event, and bounded log diagnostics.
+      required_inputs:
+        - namespace
+        - workload
+      optional_inputs:
+        - container
+      access:
+        mode: read_only
+      execution:
+        adapter: k8s
+        provider: in_cluster
+        checks:
+          - deployment_status
+          - replica_sets
+          - pod_status
+          - recent_events
+          - bounded_logs
+      output:
+        format: structured
+        include_logs: true
+      redaction:
+        enabled: true
+
+rbac:
+  create: true
+  allowedNamespaces:
+    - default
+
+persistence:
+  enabled: true
+  size: 1Gi
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+
+networkPolicy:
+  enabled: true
+  ingress:
+    namespaceSelector: {}
+    podSelector: {}
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+teleport:
+  enabled: false
+  existingIdentitySecret: ""
+  identityMountPath: /var/lib/teleport/identity

@@ -1,0 +1,19 @@
+kind: role
+version: v8
+metadata:
+  name: kube-mockapp-readonly
+spec:
+  allow:
+    kubernetes_labels:
+      env: demo
+      platform: k3s
+    kubernetes_groups:
+      - viewers
+    kubernetes_users:
+      - teleclaw-demo
+    kubernetes_resources:
+      - kind: "*"
+        api_group: "*"
+        namespace: mock-app
+        name: "*"
+        verbs: ["get", "list", "watch"]

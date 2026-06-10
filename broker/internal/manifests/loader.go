@@ -1,6 +1,7 @@
 package manifests
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"os"
@@ -23,6 +24,9 @@ func LoadDir(root string) (Index, error) {
 			return walkErr
 		}
 		if d.IsDir() {
+			if path != root && strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		if !isYAML(path) {
@@ -36,7 +40,7 @@ func LoadDir(root string) (Index, error) {
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}
-		if err := validateManifest(manifest); err != nil {
+		if err := Validate(manifest); err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}
 		if _, exists := idx.ByID[manifest.ID]; exists {
@@ -60,13 +64,15 @@ func loadManifest(path string) (models.RunbookManifest, error) {
 	}
 
 	var m models.RunbookManifest
-	if err := yaml.Unmarshal(data, &m); err != nil {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&m); err != nil {
 		return models.RunbookManifest{}, fmt.Errorf("yaml parse: %w", err)
 	}
 	return m, nil
 }
 
-func validateManifest(m models.RunbookManifest) error {
+func Validate(m models.RunbookManifest) error {
 	if m.ID == "" {
 		return fmt.Errorf("missing id")
 	}
@@ -82,6 +88,23 @@ func validateManifest(m models.RunbookManifest) error {
 	mode, _ := m.Access["mode"].(string)
 	if mode != "read_only" {
 		return fmt.Errorf("access.mode must be read_only")
+	}
+	adapter, _ := m.Execution["adapter"].(string)
+	if strings.TrimSpace(adapter) == "" {
+		return fmt.Errorf("execution.adapter is required")
+	}
+	if len(m.RequiredInputs) == 0 {
+		return fmt.Errorf("required_inputs must not be empty")
+	}
+	seen := map[string]struct{}{}
+	for _, input := range append(append([]string{}, m.RequiredInputs...), m.OptionalInputs...) {
+		if strings.TrimSpace(input) == "" {
+			return fmt.Errorf("input names must not be empty")
+		}
+		if _, ok := seen[input]; ok {
+			return fmt.Errorf("duplicate input %q", input)
+		}
+		seen[input] = struct{}{}
 	}
 	return nil
 }

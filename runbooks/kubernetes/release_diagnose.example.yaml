@@ -1,23 +1,24 @@
 id: k8s.release_diagnose
-title: Kubernetes Release Diagnose
+title: Diagnose Kubernetes Deployment
 kind: k8s.release
 description: Read-only release diagnostics for rollout health and failure triage.
 required_inputs:
   - namespace
   - workload
 optional_inputs:
-  - log_tail_lines
+  - container
 access:
   mode: read_only
   rationale: "Observe rollout state and logs without mutating cluster resources"
 execution:
   adapter: k8s
-  provider: mock
+  provider: in_cluster
   checks:
-    - rollout_status
-    - pod_list
+    - deployment_status
+    - replica_sets
+    - pod_status
     - recent_events
-    - logs_tail
+    - bounded_logs
 output:
   format: structured
   include_logs: true

@@ -1,0 +1,20 @@
+image:
+  repository: teleclaw-broker
+  tag: dev
+  pullPolicy: Never
+
+broker:
+  auth:
+    enabled: true
+    existingSecret: teleclaw-api-token
+    secretKey: token
+
+rbac:
+  allowedNamespaces:
+    - payments
+
+persistence:
+  enabled: false
+
+networkPolicy:
+  enabled: false

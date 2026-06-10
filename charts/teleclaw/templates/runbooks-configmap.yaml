@@ -1,0 +1,13 @@
+{{- if eq .Values.runbooks.source "bundled" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "teleclaw.fullname" . }}-runbooks
+  labels:
+    {{- include "teleclaw.labels" . | nindent 4 }}
+data:
+  {{- range $name, $content := .Values.runbooks.bundled }}
+  {{ $name }}: |
+    {{- $content | nindent 4 }}
+  {{- end }}
+{{- end }}

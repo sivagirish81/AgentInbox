@@ -1,0 +1,20 @@
+{{- $defaults := dict
+  "server" (dict "listenAddress" ":8080")
+  "runbooks" (dict "directory" "/etc/teleclaw/runbooks")
+  "store" (dict "type" "json" "path" "/var/lib/teleclaw/jobs.json")
+  "auth" (dict "enabled" .Values.broker.auth.enabled "tokenEnv" "TELECLAW_API_TOKEN")
+  "execution" (dict "defaultProvider" "in_cluster" "workers" 2 "queueSize" 32 "jobTimeout" "2m")
+  "kubernetes" (dict "allowedNamespaces" .Values.rbac.allowedNamespaces "allowAllNamespaces" false "requestTimeout" "20s" "logTailLines" 100 "maximumPods" 20 "maximumReplicaSets" 20 "maximumEvents" 50 "maximumLogBytesPerPod" 65536 "qps" 5 "burst" 10)
+  "security" (dict "readOnly" true "redactOutput" true)
+  "teleport" (dict "enabled" false)
+-}}
+{{- $configuration := mustMergeOverwrite $defaults .Values.broker.configuration -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "teleclaw.fullname" . }}
+  labels:
+    {{- include "teleclaw.labels" . | nindent 4 }}
+data:
+  broker.yaml: |
+    {{- toYaml $configuration | nindent 4 }}

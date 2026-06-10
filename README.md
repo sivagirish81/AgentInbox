@@ -1,108 +1,137 @@
 # TeleClaw
 
-TeleClaw is a production-ready template for OpenClaw agents that use Teleport as the infrastructure identity and access plane.
+TeleClaw is a Kubernetes-native execution gateway for AI agents. Install it into an
+existing Kubernetes cluster with Helm and expose only organization-approved operational
+runbooks. TeleClaw validates every request, executes it using scoped Kubernetes
+identity, redacts sensitive output, and returns structured, auditable results.
 
-AI agents should not execute raw infrastructure commands with static credentials. TeleClaw provides a safer pattern:
+## Why TeleClaw
 
-1. OpenClaw handles chat and agent experience.
-2. A TeleClaw plugin sends typed requests to a local broker.
-3. The broker enforces an allowlisted runbook manifest and read-only policy.
-4. Teleport provides authenticated infrastructure access and auditing.
+Giving an AI agent a kubeconfig or a raw Kubernetes command tool makes the model part
+of the infrastructure security boundary. TeleClaw keeps that boundary in deterministic
+software:
 
-Without strong enforcement, agent-driven operations can become shell-injection-prone, opaque, and credential-heavy. TeleClaw shifts execution to broker-managed, manifest-defined runbooks and keeps secrets out of agent runtime.
+- OpenClaw interprets user intent.
+- TeleClaw enforces and executes approved operations.
+- Kubernetes RBAC limits actual infrastructure access.
+- Teleport integration is planned as the short-lived identity provider.
+
+Unlike a raw Kubernetes MCP server, TeleClaw does not expose arbitrary API calls,
+`kubectl`, shell commands, mutation verbs, or credentials to the agent. Agents choose
+an allowlisted runbook and submit typed inputs. The broker validates, authorizes,
+executes, redacts, stores, and returns the result.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Engineer[Engineer] --> OpenClaw[OpenClaw UI / Chat Runtime]
-    OpenClaw --> Plugin[TeleClaw Plugin]
-    Plugin --> Broker[TeleClaw Broker]
-    Broker --> Manifest[Runbook Allowlist + Validation]
-    Broker --> Adapter[Teleport-Aware Adapters]
-    Adapter --> Infra[Infrastructure]
-    Infra --> Adapter --> Broker --> Plugin --> Engineer
+    OpenClaw["OpenClaw + TeleClaw plugin"] -->|"Authenticated HTTP"| Service["TeleClaw Service"]
+    Service --> Broker["TeleClaw Broker"]
+    Broker --> Runbooks["Mounted runbook allowlist"]
+    Broker --> Policy["Input + namespace policy"]
+    Broker --> Adapter["Kubernetes adapter"]
+    Adapter -->|"client-go + ServiceAccount"| API["Kubernetes API"]
+    API --> Resources["Deployments, ReplicaSets, Pods, Logs, Events"]
+    Adapter --> Redaction["Structured result + redaction"]
+    Redaction --> Store["Auditable JSON job store"]
 ```
 
-## Responsibilities
+## v0.1 Scope
 
-- OpenClaw: UI/chat runtime, tool orchestration, user intent handling.
-- Teleport: infrastructure identity, access policy, session auditing.
-- TeleClaw: strongly typed runbook contract, policy enforcement, redaction, and summarized results.
+The production workflow is `k8s.release_diagnose`. It reads one Deployment, discovers
+its controlled ReplicaSets and Pods, collects relevant Events and bounded unhealthy
+container log tails, and generates stable findings without invoking an LLM.
 
-## Repository Structure
+TeleClaw v0.1 is read-only. It does not support exec, delete, patch, restart, rollback,
+scale, Secret retrieval, arbitrary selectors, arbitrary shell, CRDs, or remediation.
 
-- `openclaw-plugin/`: TypeScript plugin with `list_runbooks`, `run_runbook`, `get_runbook_status` tools.
-- `broker/`: Go HTTP broker, manifest loader, job store, runner, adapters, redaction, summaries.
-- `runbooks/`: committed runbook examples (`*.example.yaml`) only.
-- `teleport/`: example Teleport roles and config placeholders.
-- `docs/`: architecture, threat model, quickstart, integrations, conventions.
-- `scripts/`: bootstrap, copy examples, validation checks.
-
-## Example Workflow
-
-1. Engineer asks OpenClaw: "Diagnose release status in namespace `payments`."
-2. Plugin calls `run_runbook` with `runbook_id: k8s.release_diagnose`.
-3. Broker validates manifest + inputs and enqueues execution.
-4. Adapter runs read-only checks through Teleport-authenticated path.
-5. Broker redacts sensitive patterns, stores structured output, and returns summary.
-6. Engineer inspects details with `get_runbook_status` / `jobs/{id}/logs`.
-
-## Template File Conventions
-
-Everything committed as a starter config/runbook/env must be `.example`.
-
-- committed: `runbooks/ssh/host_diagnose.example.yaml`
-- local working copy: `runbooks/ssh/host_diagnose.yaml` (gitignored)
-
-Use this command after cloning:
+## Helm Quickstart
 
 ```bash
-make copy-examples
+kubectl create namespace teleclaw-system
+kubectl -n teleclaw-system create secret generic teleclaw-api-token \
+  --from-literal=token='replace-with-a-long-random-token'
+
+helm upgrade --install teleclaw ./charts/teleclaw \
+  --namespace teleclaw-system \
+  --set broker.auth.existingSecret=teleclaw-api-token \
+  --set 'rbac.allowedNamespaces={payments}'
 ```
 
-## Setup Overview
+See [Helm installation](docs/helm-installation.md) and
+[organization configuration](docs/organization-configuration.md).
+
+## Kind Demo
+
+The demo creates a real Kind cluster and diagnoses an intentionally crashing
+`payments/payments-api` Deployment through the Kubernetes API:
+
+```bash
+make kind-demo
+make clean-kind
+```
+
+The script also proves that the broker ServiceAccount cannot delete Pods, patch
+Deployments, or read Secrets. See [demo instructions](docs/demo.md).
+
+## Local Development
 
 ```bash
 make setup
 make copy-examples
-```
-
-## Local Development
-
-Terminal 1:
-
-```bash
+make test
 make broker
 ```
 
-Terminal 2:
+Local example runbooks may use the mock provider. The Helm chart mounts its production
+`in_cluster` runbook. Configuration is selected with `TELECLAW_BROKER_CONFIG`; bearer
+authentication is explicitly disabled in the local example and enabled by default in
+Helm.
 
-```bash
-make plugin
-```
+## OpenClaw
 
-Health check:
+The plugin preserves these tools:
 
-```bash
-curl http://127.0.0.1:8080/healthz
-```
+- `teleclaw_list_runbooks`
+- `teleclaw_run_runbook`
+- `teleclaw_get_runbook_status`
+- `teleclaw_ping`
 
-## Add New Runbooks
+Set `TELECLAW_BROKER_URL` and `TELECLAW_API_TOKEN` in the OpenClaw runtime. The plugin
+never receives Kubernetes credentials. See [OpenClaw integration](docs/integrating-openclaw.md).
 
-1. Add `runbooks/<kind>/<id>.example.yaml`.
-2. Map `kind` to an adapter implementation in `broker/internal/runner`.
-3. Validate with `make validate-runbooks`.
-4. Create local copy via `make copy-examples`.
-5. For live Teleport-backed Kubernetes runs, use local runbook copy with `execution.provider: teleport`.
+## Runbooks
+
+Runbooks are YAML manifests under `runbooks/`. They declare an ID, typed input names,
+read-only access, adapter, provider, checks, output, and redaction policy. Unknown IDs
+and inputs are rejected. See [adding runbooks](docs/adding-runbooks.md).
+
+## Security
+
+The Helm chart creates one namespaced Role and RoleBinding per allowed namespace. It
+grants only `get` and `list` for Deployments, ReplicaSets, Pods, Pod logs, and Events.
+The pod runs as non-root with a read-only root filesystem, no privilege escalation,
+all Linux capabilities dropped, and RuntimeDefault seccomp.
+
+Redaction and bounded output are defense in depth, not a perfect secret-detection
+guarantee. Full trust boundaries and residual risks are in
+[the security model](docs/security-model.md).
+
+## Limitations
+
+- JSON persistence supports one broker replica only.
+- Authentication is one organization-level bearer token, not per-human identity.
+- Kubernetes access is in-cluster ServiceAccount identity.
+- Event availability depends on cluster retention.
+- NetworkPolicy API-server egress varies by cluster and is not restricted by default.
+- Prometheus metrics and live Teleport-backed Kubernetes identity are deferred.
 
 ## Roadmap
 
-1. Teleport-backed adapter implementations (`tsh`, workload identity, signed workload joins).
-2. SQLite-backed durable store with retention policies.
-3. Fine-grained input policies per runbook and role.
-4. Signed runbook bundles and CI validation gates.
+v0.2 priorities are short-lived Teleport Kubernetes identity, a durable multi-replica
+store, richer authentication and caller identity, Prometheus metrics, signed runbook
+bundles, and broader read-only diagnostic runbooks.
 
 ## License
 
-MIT (see `LICENSE`).
+MIT. See [LICENSE](LICENSE).

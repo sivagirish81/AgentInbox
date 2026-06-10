@@ -1,0 +1,21 @@
+image:
+  repository: ghcr.io/sivagirish81/teleclaw-broker
+  tag: "0.1.0"
+
+broker:
+  auth:
+    enabled: true
+    existingSecret: teleclaw-api-token
+    secretKey: token
+
+rbac:
+  allowedNamespaces:
+    - payments
+    - observability
+
+persistence:
+  enabled: true
+  size: 1Gi
+
+networkPolicy:
+  enabled: true
